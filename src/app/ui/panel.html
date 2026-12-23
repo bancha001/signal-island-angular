@@ -1,0 +1,69 @@
+<section #panel appCoversView="right" aria-live="polite">
+  <div class="top">
+    <button (click)="game.leave()">Leave</button>
+    <div class="where">
+      <b>{{ stationName() }}</b>
+      Level {{ game.level()!.level + 1 }}
+    </div>
+    <div class="score">
+      {{ game.xp() }} XP
+      @if (game.streak() > 1) {
+        <br />{{ game.streak() }} in a row
+      }
+    </div>
+  </div>
+
+  <div class="pips">
+    @for (q of game.level()!.questions; track $index) {
+      <span [class]="pip($index)"></span>
+    }
+  </div>
+
+  @if (game.question(); as q) {
+    <div class="ask">
+      <small [innerHTML]="game.lead()"></small>
+      <div [class.words]="inWords()" [innerHTML]="game.prompt()"></div>
+    </div>
+
+    @if (game.workings().length) {
+      <div class="work">
+        @for (line of game.workings(); track $index) {
+          <p>
+            <span [innerHTML]="line.html"></span>
+            <em [innerHTML]="line.move"></em>
+          </p>
+        }
+      </div>
+    }
+
+    @if (q.kind === 'balance') {
+      <app-balance-controls />
+    } @else if (q.kind === 'expand' && game.filling()) {
+      <app-plot-tray [terms]="q.tray" />
+    } @else {
+      <app-answer-slots [template]="q.template" [wide]="q.kind === 'dive'" />
+    }
+
+    <div class="note" [class]="game.note().tone">
+      @if (game.note().title; as title) {
+        <strong>{{ title }}</strong>
+      }
+      <span [innerHTML]="game.note().html"></span>
+    </div>
+
+    <div class="row actions">
+      @if (!game.done()) {
+        <button [disabled]="game.busy()" (click)="game.hint()">Hint</button>
+      }
+      @if (!game.filling()) {
+        <button
+          #go
+          class="main go"
+          [disabled]="game.busy()"
+          [innerHTML]="game.goLabel()"
+          (click)="game.go()"
+        ></button>
+      }
+    </div>
+  }
+</section>

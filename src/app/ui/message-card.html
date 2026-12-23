@@ -1,0 +1,38 @@
+<dialog #dialog (cancel)="escape($event)" (close)="closed()">
+  @if (game.card(); as card) {
+    <h2>{{ card.title }}</h2>
+    @if (card.big) {
+      <p class="big">{{ card.big }}</p>
+    }
+    @for (text of card.text; track $index) {
+      <p [innerHTML]="text"></p>
+    }
+    @if (card.example; as example) {
+      <div class="example">
+        <span [innerHTML]="example.maths"></span>
+        @if (example.note) {
+          <small [innerHTML]="example.note"></small>
+        }
+      </div>
+    }
+    @if (card.skills?.length) {
+      <table>
+        <tr>
+          <th>Skill</th>
+          <th>First try</th>
+        </tr>
+        @for (skill of card.skills; track skill.name) {
+          <tr>
+            <td>{{ skill.name }}</td>
+            <td>{{ skill.right }} of {{ skill.total }}</td>
+          </tr>
+        }
+      </table>
+    }
+    <div class="row">
+      @for (action of card.actions; track action.label) {
+        <button [class.main]="action.main" (click)="game.act(action)">{{ action.label }}</button>
+      }
+    </div>
+  }
+</dialog>

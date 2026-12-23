@@ -1,0 +1,129 @@
+/* Shared look: colours, type and buttons. Displayed maths uses <i> and <sup>. */
+@font-face {
+  font-family: Barlow;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./fonts/barlow-latin-400-normal.woff2);
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 600;
+  src: url(./fonts/barlow-latin-600-normal.woff2);
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 600;
+  src: url(./fonts/barlow-condensed-latin-600-normal.woff2);
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 700;
+  src: url(./fonts/barlow-condensed-latin-700-normal.woff2);
+}
+@font-face {
+  font-family: 'STIX Two Text';
+  font-weight: 500;
+  src: url(./fonts/stix-two-text-latin-500-normal.woff2);
+}
+@font-face {
+  font-family: 'STIX Two Text';
+  font-weight: 500;
+  font-style: italic;
+  src: url(./fonts/stix-two-text-latin-500-italic.woff2);
+}
+:root {
+  --deep: #06303a;
+  --deep2: #0b4552;
+  --line: #2b6670;
+  --foam: #f2f7f1;
+  --dim: #a9cbc9;
+  --orange: #f0541e;
+  --hot: #ff8a4c;
+  --gold: #ffcf5c;
+  --good: #7be3b4;
+  --display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --math: 'STIX Two Text', Georgia, serif;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #0b3a45;
+  color: var(--foam);
+  font:
+    16px/1.45 Barlow,
+    system-ui,
+    sans-serif;
+}
+h1,
+h2 {
+  font-family: var(--display);
+  font-weight: 700;
+  line-height: 1;
+  margin: 0;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(38px, 4.6vw, 60px);
+}
+h2 {
+  font-size: 34px;
+}
+p {
+  margin: 8px 0;
+}
+button {
+  font:
+    600 16px/1.1 Barlow,
+    system-ui,
+    sans-serif;
+  color: var(--foam);
+  background: var(--deep2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 44px;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+button:hover:not(:disabled) {
+  background: #125767;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+button.main {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: #fff;
+  font-size: 18px;
+}
+button.main:hover:not(:disabled) {
+  background: #d94511;
+}
+.row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+i,
+sup {
+  font-family: var(--math);
+}
+sup {
+  font-size: 0.62em;
+  line-height: 0;
+}
+.note b {
+  color: var(--foam);
+}

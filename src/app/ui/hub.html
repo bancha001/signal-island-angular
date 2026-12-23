@@ -1,0 +1,67 @@
+<main appCoversView="left">
+  <header>
+    <h1>Signal Island</h1>
+    <p>
+      @if (progress.save().lit) {
+        The lighthouse is lit. Turn every level gold by getting all six right first time.
+      } @else {
+        The lighthouse is dark. Get level 1 of all five stations working to switch it back on.
+      }
+    </p>
+  </header>
+
+  <ol>
+    @for (station of stations; track station.name; let s = $index) {
+      <li>
+        <b>{{ station.name }}</b>
+        <span>{{ station.topic }}</span>
+        <div class="levels">
+          @for (level of station.levels; track level; let l = $index) {
+            <button
+              [class]="look(s, l)"
+              [disabled]="!progress.open(s, l)"
+              [title]="level"
+              [attr.aria-label]="
+                station.name +
+                ' level ' +
+                (l + 1) +
+                ': ' +
+                level +
+                (progress.open(s, l) ? '' : ', locked')
+              "
+              (click)="game.begin(s, l)"
+            >
+              {{ l + 1 }}
+            </button>
+          }
+        </div>
+      </li>
+    }
+  </ol>
+
+  <footer>
+    <div class="rank">
+      <b>{{ rank().name }}</b> {{ rank().text }}
+      <div class="bar"><div [style.width.%]="rank().percent"></div></div>
+    </div>
+    <div class="paint" role="group" aria-label="Drone paint">
+      Pip’s paint
+      @for (paint of paints; track paint.name; let i = $index) {
+        <button
+          [style.background]="paint.color"
+          [disabled]="i > progress.rank()"
+          [title]="i > progress.rank() ? 'Unlocks at ' + ranks[i].name : paint.name"
+          [attr.aria-label]="paint.name"
+          [attr.aria-pressed]="progress.save().paint === i"
+          (click)="game.paint(i)"
+        ></button>
+      }
+    </div>
+    <div class="row">
+      <button (click)="game.logbook()">Logbook</button>
+      <button (click)="game.toggleSound()">
+        {{ progress.save().sound ? 'Sound on' : 'Sound off' }}
+      </button>
+    </div>
+  </footer>
+</main>

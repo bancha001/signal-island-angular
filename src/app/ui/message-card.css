@@ -1,0 +1,60 @@
+dialog {
+  background: var(--foam);
+  color: #0b2d35;
+  border: 0;
+  border-radius: 14px;
+  padding: 28px 30px;
+  width: min(520px, calc(100vw - 32px));
+  max-height: 88vh;
+  overflow: auto;
+  color-scheme: light;
+}
+dialog::backdrop {
+  background: rgba(3, 28, 35, 0.45);
+}
+p {
+  font-size: 17px;
+}
+.big {
+  font: 700 58px/1 var(--display);
+  color: #c23c0c;
+}
+.example {
+  background: #d8e8e2;
+  border-radius: 10px;
+  padding: 12px 16px;
+  font: 500 22px/1.55 var(--math);
+  margin: 14px 0;
+}
+.example small {
+  display: block;
+  font:
+    400 15px/1.4 Barlow,
+    sans-serif;
+}
+button:not(.main) {
+  background: transparent;
+  color: #0b2d35;
+  border-color: #7c9c9c;
+}
+button:not(.main):hover {
+  background: #d8e8e2;
+}
+.row {
+  margin-top: 18px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+td,
+th {
+  padding: 7px 4px;
+  border-bottom: 1px solid #b9cdc8;
+  text-align: left;
+}
+td + td,
+th + th {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

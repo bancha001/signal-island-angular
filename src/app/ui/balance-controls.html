@@ -1,0 +1,46 @@
+<div class="choice" role="group" aria-label="Operation">
+  @for (o of operations; track o.op) {
+    <button
+      [disabled]="game.locked()"
+      [attr.aria-label]="o.name"
+      [attr.aria-pressed]="game.operation() === o.op"
+      (click)="game.setOperation(o.op)"
+    >
+      {{ o.op }}
+    </button>
+  }
+</div>
+<div class="row">
+  <app-number-slot
+    [text]="amount()"
+    [selected]="true"
+    [disabled]="game.locked()"
+    [wide]="true"
+    (chosen)="game.select('n')"
+    (step)="game.bump('n', $event)"
+  />
+  <div class="choice unit" [class.away]="plainOnly()" role="group" aria-label="Amount of">
+    <button
+      [disabled]="game.locked()"
+      aria-label="Plain number"
+      [attr.aria-pressed]="!game.isX()"
+      (click)="game.setIsX(false)"
+    >
+      1
+    </button>
+    <button
+      [disabled]="game.locked()"
+      aria-label="Lots of x"
+      [attr.aria-pressed]="game.isX()"
+      (click)="game.setIsX(true)"
+    >
+      <i>x</i>
+    </button>
+  </div>
+</div>
+<div class="row">
+  @if (game.canExpand()) {
+    <button [disabled]="game.locked()" (click)="game.expandBrackets()">Expand brackets</button>
+  }
+  <button [disabled]="game.locked() || !game.workings().length" (click)="game.undo()">Undo</button>
+</div>
