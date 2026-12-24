@@ -48,15 +48,14 @@ export const autoplay =
           const m = nextMove(game.equation()!);
           if (m.expand) await press(button('Expand brackets'), 'Expand brackets');
           else {
-            const name = { '+': 'Add', '−': 'Subtract', '×': 'Multiply by', '÷': 'Divide by' }[
-              m.op
-            ];
+            const name = { '+': 'Add', '−': 'Subtract', '×': 'Multiply', '÷': 'Divide' }[m.op];
             await press(document.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`), name);
             const unit = m.isX ? 'Lots of x' : 'Plain number';
             await press(document.querySelector<HTMLButtonElement>(`[aria-label="${unit}"]`), unit);
             game.values.set({ n: m.v });
             await paint();
             await go();
+            if (game.tipped()) await go();
           }
           await settle();
         }

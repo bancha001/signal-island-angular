@@ -74,6 +74,32 @@ import { AnswerStation, makeGroup } from './station';
     g.add(f);
     fish.push({ f, y: -3 - ((i * 5.3) % 17), sp: 1 + ((i * 0.37) % 1.2), x: i * 7.1 });
   }
+  // from where Pip starts to where the marker is
+  const arrow = new T.Group(),
+    arrowMat = new T.MeshBasicMaterial({ color: '#ffd27a', toneMapped: false }),
+    shaft = new T.Mesh(box(0.2, 1, 0.2), arrowMat),
+    head = new T.Mesh(new T.ConeGeometry(0.55, 1, 16), arrowMat),
+    startTag = new T.Group();
+  arrow.add(shaft, head);
+  arrow.position.set(-3.6, 0, 0.4);
+  g.add(arrow, startTag);
+  const setArrow = (from: number, to: number) => {
+    const way = Math.sign(to - from),
+      size = Math.abs(to - from);
+    arrow.visible = size > 0;
+    if (!size) return;
+    const body = Math.max(0.01, size - 1);
+    shaft.scale.y = body;
+    shaft.position.y = from + (way * body) / 2;
+    head.position.y = to - way * 0.5;
+    head.rotation.z = way > 0 ? 0 : Math.PI;
+  };
+  const setStart = (v: number) => {
+    empty(startTag);
+    const l = label(`start ${num(v)}`, { size: 1.35, bg: '#073b45', front: true });
+    l.position.set(-3.6, v, 1);
+    startTag.add(l);
+  };
   let base = 0;
   world.updaters.push((dt, t) => {
     if (!g.visible) return;
@@ -126,10 +152,13 @@ import { AnswerStation, makeGroup } from './station';
       chest.visible = false;
       base = q.path[0];
       drone.position.x = 0;
+      setStart(q.path[0]);
       setTag(0);
       beam.position.y = 0;
+      setArrow(q.path[0], 0);
     },
-    preview(v) {
+    preview(v, q) {
+      setArrow(q.path[0], v['v']);
       beam.position.y = v['v'];
       setTag(v['v']);
     },
@@ -145,6 +174,7 @@ import { AnswerStation, makeGroup } from './station';
       }
     },
     async reveal(q) {
+      setArrow(q.path[0], q.ans['v']);
       beam.position.y = q.ans['v'];
       setTag(q.ans['v']);
       await run(q.path);
@@ -157,6 +187,8 @@ import { AnswerStation, makeGroup } from './station';
     },
     clear() {
       empty(items);
+      empty(startTag);
+      arrow.visible = false;
       chest.visible = false;
     },
   };

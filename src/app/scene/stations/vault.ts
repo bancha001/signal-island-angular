@@ -1,11 +1,14 @@
 import * as T from 'three';
-import { num, plain } from '../../maths/text';
+import { num, plain, signed } from '../../maths/text';
 import { FactorQuestion, Values } from '../../maths/types';
-import { cyl, empty, mesh, std, v3 } from '../build';
+import { clamp, cyl, empty, mesh, std, v3 } from '../build';
 import { PADS } from '../land-shape';
 import { canvasTex, label } from '../textures';
 import type { World } from '../world';
 import { AnswerStation, makeGroup } from './station';
+
+/** How far a dial turns for each 1. */
+const STEP = 0.314;
 
 interface Dial {
   g: T.Group;
@@ -174,12 +177,47 @@ interface Dial {
     d.l = label(num(v), { size: 1.05 });
     d.l.position.set(0, 0, 0.75);
     d.g.add(d.l);
-    d.to = -v * 0.314;
+    d.to = -v * STEP;
   };
   world.updaters.push((dt) =>
     dials.forEach((d) => (d.knob.rotation.z += (d.to - d.knob.rotation.z) * Math.min(1, dt * 9))),
   );
-  const show = (v: Values) => keys.forEach((k, i) => setDial(dials[i], v[k]));
+  let asked: FactorQuestion | null = null;
+  const written = new T.Group();
+  g.add(written);
+  /** The brackets as they stand, written on the door above the dials. */
+  const write = (v: Values) => {
+    empty(written);
+    if (!asked) return;
+    const { fields, template } = asked;
+    const text = template.replace(/\{(\w+)\}/g, (_, key: string) =>
+      fields.find((f) => f.key === key)?.sign ? signed(v[key]) : num(v[key]),
+    );
+    const l = label(plain(text), { size: 1.15, bg: '#e8501c' });
+    l.position.set(0, cy + 2.15, 1);
+    written.add(l);
+  };
+  const show = (v: Values) => {
+    keys.forEach((k, i) => setDial(dials[i], v[k]));
+    write(v);
+  };
+  const depth = P.z - 6 + 0.6;
+  /** The dial at a point on screen, and the angle of that point around it. */
+  const around = (clientX: number, clientY: number, i?: number) => {
+    const p = world.pointAt(clientX, clientY, depth);
+    if (!p) return null;
+    const at = (d: Dial) => ({
+      x: p.x - P.x - d.g.position.x,
+      y: p.y - P.h - cy - d.g.position.y,
+    });
+    const n =
+      i ?? dials.findIndex((d) => Math.hypot(at(d).x, at(d).y) < (dials.length > 2 ? 0.98 : 1.25));
+    if (n < 0) return null;
+    const { x, y } = at(dials[n]);
+    return { n, angle: Math.atan2(y, x) };
+  };
+  /** The dial being turned: last angle, and turn not yet used up. */
+  let grip: { n: number; angle: number; left: number } | null = null;
   const unlock = async () => {
     await world.tween(1.5, setOpen);
     world.sparks(v3(P.x, P.h + cy, P.z - 5), '#ffc34d', 90, 9);
@@ -189,6 +227,8 @@ interface Dial {
     group: g,
     view: { at: v3(P.x, P.h + 5.7, P.z - 6), dir: v3(0.06, 0.04, 1), size: [17, 13.6] },
     setup(q) {
+      asked = q;
+      grip = null;
       empty(items);
       keys = q.fields.map((f) => f.key);
       const n = keys.length,
@@ -215,9 +255,35 @@ interface Dial {
       sign.add(s);
     },
     preview: show,
+    pick(clientX, clientY) {
+      const at = around(clientX, clientY);
+      return at && keys[at.n];
+    },
+    drag(clientX, clientY, q, now, moving) {
+      if (!moving) {
+        const at = around(clientX, clientY);
+        grip = at && { ...at, left: 0 };
+        return null;
+      }
+      const at = grip && around(clientX, clientY, grip.n);
+      if (!grip || !at) return null;
+      // clockwise is up, one step for each fat mark on the dial
+      let turn = grip.angle - at.angle;
+      if (turn > Math.PI) turn -= 2 * Math.PI;
+      if (turn < -Math.PI) turn += 2 * Math.PI;
+      grip.angle = at.angle;
+      grip.left += turn;
+      const steps = Math.trunc(grip.left / STEP);
+      if (!steps) return null;
+      grip.left -= steps * STEP;
+      const f = q.fields[grip.n];
+      return { [f.key]: clamp(now[f.key] + steps, f.min, f.max) };
+    },
     async play(v, ok) {
-      if (ok) await unlock();
-      else {
+      if (ok) {
+        empty(written);
+        await unlock();
+      } else {
         await world.tween(
           0.5,
           (k) => (door.rotation.z = Math.sin(k * 24) * 0.05 * (1 - k)),
@@ -228,10 +294,14 @@ interface Dial {
     },
     async reveal(q) {
       show(q.ans);
-      await world.wait(0.6);
+      await world.wait(0.9);
+      empty(written);
       await unlock();
     },
     clear() {
+      asked = null;
+      grip = null;
+      empty(written);
       empty(items);
       dials = [];
       keys = [];

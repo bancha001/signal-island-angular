@@ -1,9 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { nextMove } from '../maths/equation';
+import { Part, nextMove, solved } from '../maths/equation';
 import { Term } from '../maths/types';
 import type { Island } from '../scene/island';
 import { Game } from './game';
 import { Progress } from './progress';
+
+/** What the pointer is over on the scale. */
+let touched: { on: 'L' | 'R'; part: Part } | null = null;
 
 /** An island with no graphics, where every animation finishes at once. */
 function flatIsland(): Island {
@@ -17,7 +20,10 @@ function flatIsland(): Island {
     preview: nothing,
     play: soon,
     reveal: soon,
-    move: soon,
+    tip: soon,
+    level: soon,
+    show: nothing,
+    hit: () => touched,
     win: soon,
     focus: nothing,
     fillCell: soon,
@@ -49,6 +55,12 @@ describe('Game', () => {
   });
   afterEach(() => game.detach());
 
+  /** On the first questions the other side is a press of its own. */
+  async function levelUp() {
+    await settle();
+    if (game.tipped()) game.go();
+    await settle();
+  }
   /** Answer the current question, after getting it wrong `mistakes` times. */
   async function answer(mistakes = 0) {
     const q = game.question()!;
@@ -61,6 +73,7 @@ describe('Game', () => {
           game.setIsX(!!m.isX);
           game.values.set({ n: m.v });
           game.go();
+          await levelUp();
         }
         await settle();
       }
@@ -141,7 +154,7 @@ describe('Game', () => {
     const before = game.prompt();
     game.setOperation('+');
     game.go();
-    await settle();
+    await levelUp();
     expect(game.prompt()).not.toBe(before);
     game.undo();
     expect(game.prompt()).toBe(before);
@@ -151,11 +164,84 @@ describe('Game', () => {
   it('starts a new number after each move', async () => {
     game.begin(1, 0);
     game.ask();
+    game.setOperation('+');
     game.typeDigit('1');
     game.go();
-    await settle();
+    await levelUp();
     game.typeDigit('2');
     expect(game.values()).toEqual({ n: 2 });
+  });
+
+  it('does nothing on the balance until a move is chosen', async () => {
+    game.begin(1, 0);
+    game.ask();
+    const before = game.prompt();
+    expect(game.canGo()).toBe(false);
+    game.go();
+    await settle();
+    expect(game.prompt()).toBe(before);
+    game.setOperation('−');
+    expect(game.canGo()).toBe(true);
+    game.go();
+    await levelUp();
+    expect(game.operation()).toBeNull();
+  });
+
+  it('leaves the scale tipped at first, until the other side gets the same move', async () => {
+    game.begin(1, 0);
+    game.ask();
+    const before = game.prompt();
+    game.setOperation('+');
+    game.go();
+    await settle();
+    expect(game.prompt()).toContain('&gt;');
+    expect(game.locked()).toBe(true);
+    expect(game.goLabel()).toBe('Add 1 to the other side');
+    game.go();
+    await settle();
+    expect(game.prompt()).toContain(' = ');
+    expect(game.prompt()).not.toBe(before);
+    expect(game.workings().length).toBe(1);
+  });
+
+  it('can solve every equation by touching the scale', async () => {
+    for (let level = 0; level < 3; level++)
+      for (let round = 0; round < 12; round++) {
+        game.begin(1, level);
+        game.ask();
+        while (game.question()?.kind === 'balance' && game.results().length < 6) {
+          const m = nextMove(game.equation()!);
+          if (m.expand) {
+            touched = { on: game.equation()!.L.k !== 1 ? 'L' : 'R', part: 'lot' };
+            game.touch(0, 0, false);
+            expect(game.note().html).toContain('Expand brackets');
+            expect(game.canGo()).toBe(false);
+            game.expandBrackets();
+          } else {
+            const offered = (['L', 'R'] as const).flatMap((on) =>
+              (['x', 'c', 'lot'] as const).map((part) => {
+                const side = game.equation()![on];
+                if (part === 'lot' ? side.k === 1 : side.k !== 1 || !side[part][0]) return false;
+                touched = { on, part };
+                game.touch(0, 0, false);
+                return (
+                  game.operation() === m.op &&
+                  game.values()['n'] === m.v &&
+                  game.isX() === !!m.isX && { on, part }
+                );
+              }),
+            );
+            touched = offered.find((o) => o) || null;
+            expect(touched, game.prompt()).not.toBeNull();
+            game.touch(0, 0, false);
+            game.go();
+            await levelUp();
+          }
+          await settle();
+          if (solved(game.equation()!)) game.go();
+        }
+        expect(game.results()).toEqual(Array(6).fill('first'));
+      }
   });
 
   it('types numbers, including negatives, and stays in range', () => {

@@ -81,11 +81,13 @@ interface Cell {
     t.p === 1 ? 5.2 + (Math.abs(t.c) - 1) * 1.3 : clamp(Math.abs(t.c) * 0.85, 2.3, 5.5);
   const wall = mesh(box(1, 1, 1), mat.concrete);
   g.add(wall);
+  let sides: { row: T.Sprite[]; col: T.Sprite[] } = { row: [], col: [] };
   let cells: Cell[] = [],
     frame: T.Group | null = null;
   const layOut = (q: FieldLayout) => {
     empty(items);
     cells = [];
+    sides = { row: [], col: [] };
     const colW = q.cols.map(len),
       rowH = q.rows.map((r) => (q.rows.length === 1 ? 4.6 : len(r))),
       tw = colW.reduce((a, b) => a + b) + 0.3 * (colW.length - 1),
@@ -104,16 +106,20 @@ interface Cell {
     let z = -th / 2;
     q.rows.forEach((r, i) => {
       let x = -tw / 2;
-      tag(plain(termTxt(r)), x - 1.5 / k, z + rowH[i] / 2, {
-        bg: r.c < 0 ? '#a5301b' : '#073b45',
-        front: true,
-      });
+      sides.row.push(
+        tag(plain(termTxt(r)), x - 1.5 / k, z + rowH[i] / 2, {
+          bg: r.c < 0 ? '#a5301b' : '#073b45',
+          front: true,
+        }),
+      );
       q.cols.forEach((c, j) => {
         if (!i)
-          tag(plain(termTxt(c)), x + colW[j] / 2, z - 1.35 / k, {
-            bg: c.c < 0 ? '#a5301b' : '#073b45',
-            front: true,
-          });
+          sides.col.push(
+            tag(plain(termTxt(c)), x + colW[j] / 2, z - 1.35 / k, {
+              bg: c.c < 0 ? '#a5301b' : '#073b45',
+              front: true,
+            }),
+          );
         const m = mesh(
             box(colW[j], 1.2, rowH[i]),
             soil.clone() as T.Material,
@@ -137,6 +143,9 @@ interface Cell {
     if (!frame) return;
     empty(frame);
     const c = cells[n];
+    // the two sides that make this plot stand out, the others fade
+    sides.row.forEach((l, i) => (l.material.opacity = !c || c.i === i ? 1 : 0.35));
+    sides.col.forEach((l, j) => (l.material.opacity = !c || c.j === j ? 1 : 0.35));
     if (!c) return;
     const y = 1.05;
     for (const s of [-1, 1]) {

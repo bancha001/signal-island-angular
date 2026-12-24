@@ -87,6 +87,8 @@ export interface FlightQuestion extends SlotQuestion {
   /** Points the path must pass through. The first is the turning point. */
   rings: [number, number][];
   fn(v: Values): (x: number) => number;
+  /** Draw the curve while the player changes the numbers. */
+  live?: boolean;
   /** The player marks the turning point instead of setting the path. */
   beacon?: boolean;
   sub?: string;

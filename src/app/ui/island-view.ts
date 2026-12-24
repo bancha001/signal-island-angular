@@ -113,5 +113,9 @@ export class IslandView {
   }
   protected drag(e: PointerEvent) {
     if (this.dragging) this.game.touch(e.clientX, e.clientY, true);
+    else if (e.pointerType === 'mouse')
+      this.canvas().nativeElement.style.cursor = this.game.touchable(e.clientX, e.clientY)
+        ? 'pointer'
+        : '';
   }
 }

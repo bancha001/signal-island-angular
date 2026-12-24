@@ -33,6 +33,6 @@ Then open http://localhost:4200. Progress is saved in the browser.
 | `src/app/ui/`    | Angular components: hub, side panel, number slots, message card.           |
 | `src/app/scene/` | The three.js island and its five stations. Loaded after the page appears.  |
 
-To change what a level asks, edit `PLAN` in `src/app/maths/missions.ts`. To change what the player reads before a level, edit `BRIEFS` in `src/app/game/levels.ts`.
+To change what a level asks, edit `PLAN` in `src/app/maths/missions.ts`. To change what the player reads before a level, edit `BRIEFS` in `src/app/game/levels.ts`. The tip shown with the first question of a level is in `TIPS`, in the same file.
 
 The fonts in `src/fonts/` are under the SIL Open Font License, included beside them.

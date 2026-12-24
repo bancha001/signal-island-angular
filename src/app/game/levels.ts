@@ -54,11 +54,20 @@ export interface Example {
 }
 const brief = (text: string, maths: string, note: string) => ({ text, example: { maths, note } });
 
+/** How to use each station, shown with the first question of a level. */
+export const TIPS = [
+  'Drag Pip’s marker up or down the scale, or use the arrows. You can also type a number.',
+  `Look at what is with ${X}. Tap it on the scale to undo it, or use the buttons.`,
+  'Pick the answer for the glowing plot. Tap another plot to do that one first.',
+  'Drag around a dial to turn it, or use the arrows.',
+  'Change the numbers in the equation, then send Pip along the curve.',
+] as const;
+
 /** What the player reads before each level, by station then level. */
 export const BRIEFS: { text: string; example: Example }[][] = [
   [
     brief(
-      'Sea level is 0. Above is positive, below is negative. Work out where Pip should end up, set that position, and check it.',
+      'Sea level is 0. Above is positive, below is negative. The sum tells you where Pip starts and which way to move. Put the marker where Pip ends up.',
       '3 − (−5) = 3 + 5 = 8',
       'Taking away a negative moves you up.',
     ),
@@ -75,17 +84,17 @@ export const BRIEFS: { text: string; example: Example }[][] = [
   ],
   [
     brief(
-      `Each crate holds ${X} and each brass weight is 1. Whatever you do to one side, do to the other, until ${X} is alone.`,
+      `Every crate hides the same number, ${X}. The = sign means both sides weigh the same. Change only one side and the scale tips, so every move has to happen to both. To get ${X} alone, undo what was done to it.`,
       `2${X} + 3 = 11<br>2${X} = 8<br>${X} = 4`,
-      'Subtract 3 from both sides, then divide both by 2.',
+      `Adding 3 is undone by subtracting 3. Multiplying by 2 is undone by dividing by 2.`,
     ),
     brief(
-      `Balloons pull up, so they stand for negatives. If ${X} is on both sides, move one lot of ${X} first.`,
+      `Balloons pull up, so they stand for negatives. Add weights to cancel a balloon. If ${X} is on both sides, clear it from one side first.`,
       `5${X} − 2 = 2${X} + 7<br>3${X} − 2 = 7`,
       `Subtract 2${X} from both sides.`,
     ),
     brief(
-      'With brackets, divide by the number in front or expand. With fractions, multiply both sides.',
+      'A bracket is a few equal lots. Divide to keep just one lot, or expand to unpack them all. A cut crate is a fraction, so multiply to make it whole.',
       `3(${X} + 2) = 15<br>${X} + 2 = 5`,
       'Divide both sides by 3.',
     ),
@@ -109,7 +118,7 @@ export const BRIEFS: { text: string; example: Example }[][] = [
   ],
   [
     brief(
-      'Factorising is expanding in reverse. Set the dials so your brackets multiply out to the sign above the door. Take out the biggest common factor.',
+      'Factorising is expanding in reverse. Turn the dials until your brackets multiply out to the sign above the door. Take out the biggest common factor.',
       `6${X} + 9 = 3(2${X} + 3)`,
       '3 is the biggest number that divides both 6 and 9.',
     ),
@@ -126,12 +135,12 @@ export const BRIEFS: { text: string; example: Example }[][] = [
   ],
   [
     brief(
-      'Pip flies along whatever equation you set. Move the curve so it passes through every ring. The gold ring is the turning point.',
+      'Pip flies along whatever equation you set. Change the numbers and watch the curve move, until it passes through every ring. The gold ring is the turning point.',
       `<i>y</i> = (${X} − 3)${SQ} + 2`,
       `Turns at (3, 2). The sign in the bracket is the opposite of where it goes.`,
     ),
     brief(
-      'The number in front controls the shape. Negative turns it upside down, bigger is steeper.',
+      'Now work it out first: the curve only appears when Pip flies. The number in front controls the shape. Negative turns it upside down, bigger is steeper.',
       `<i>y</i> = −2(${X} − 1)${SQ} + 5`,
       'Upside down, steep, turning at (1, 5). One step sideways drops it 2.',
     ),

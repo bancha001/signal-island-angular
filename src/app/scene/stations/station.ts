@@ -1,4 +1,5 @@
 import * as T from 'three';
+import type { Part } from '../../maths/equation';
 import {
   AnswerQuestion,
   BalanceQuestion,
@@ -28,13 +29,30 @@ export interface AnswerStation<Q extends AnswerQuestion = AnswerQuestion> extend
   /** Show the right answer after two misses. */
   reveal(q: Q): Promise<void>;
   /** The numbers for a point on screen, when the player can drag in the 3D view. */
-  drag?(clientX: number, clientY: number, q: Q): Values | null;
+  drag?(
+    clientX: number,
+    clientY: number,
+    q: Q,
+    now: Values,
+    /** False on the first touch, true while the pointer moves. */
+    moving: boolean,
+  ): Values | null;
+  /** The key of the number at a point on screen, where numbers can be picked in the 3D view. */
+  pick?(clientX: number, clientY: number, q: Q): string | null;
 }
 
 export interface BalanceStation extends Station<BalanceQuestion> {
-  /** Show the equation after a move, with a wobble. */
-  move(eq: Equation): Promise<void>;
-  win(): Promise<void>;
+  show(eq: Equation): void;
+  /** Hang the chosen move over both pans or only one, or clear it with ''. */
+  preview(move: string, only?: 'L' | 'R'): void;
+  /** Change one side only and let the scale tip. x sets how far. */
+  tip(from: Equation, to: Equation, x: number, first: 'L' | 'R'): Promise<void>;
+  /** Change the other side to match, and settle level. */
+  level(to: Equation): Promise<void>;
+  /** Open the last crate and show the number inside. */
+  win(x: number): Promise<void>;
+  /** What is at a point on screen. */
+  hit(clientX: number, clientY: number): { on: 'L' | 'R'; part: Part } | null;
 }
 
 export interface FieldStation extends AnswerStation<ExpandQuestion> {

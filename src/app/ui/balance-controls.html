@@ -1,4 +1,9 @@
-<div class="choice" role="group" aria-label="Operation">
+@if (game.story() && !game.working()) {
+  <p class="story" [innerHTML]="game.story()"></p>
+} @else {
+  <p class="next" [innerHTML]="game.working() || '&nbsp;'"></p>
+}
+<div class="choice" role="group" aria-label="Move">
   @for (o of operations; track o.op) {
     <button
       [disabled]="game.locked()"
@@ -6,7 +11,7 @@
       [attr.aria-pressed]="game.operation() === o.op"
       (click)="game.setOperation(o.op)"
     >
-      {{ o.op }}
+      {{ o.op }}<small>{{ o.name }}</small>
     </button>
   }
 </div>
@@ -25,22 +30,24 @@
       aria-label="Plain number"
       [attr.aria-pressed]="!game.isX()"
       (click)="game.setIsX(false)"
-    >
-      1
-    </button>
+      [innerHTML]="plainAmount()"
+    ></button>
     <button
       [disabled]="game.locked()"
       aria-label="Lots of x"
       [attr.aria-pressed]="game.isX()"
       (click)="game.setIsX(true)"
-    >
-      <i>x</i>
-    </button>
+      [innerHTML]="xAmount()"
+    ></button>
   </div>
 </div>
-<div class="row">
-  @if (game.canExpand()) {
-    <button [disabled]="game.locked()" (click)="game.expandBrackets()">Expand brackets</button>
-  }
-  <button [disabled]="game.locked() || !game.workings().length" (click)="game.undo()">Undo</button>
-</div>
+@if (game.canExpand() || game.workings().length) {
+  <div class="row">
+    @if (game.canExpand()) {
+      <button [disabled]="game.locked()" (click)="game.expandBrackets()">Expand brackets</button>
+    }
+    @if (game.workings().length) {
+      <button [disabled]="game.locked()" (click)="game.undo()">Undo</button>
+    }
+  </div>
+}

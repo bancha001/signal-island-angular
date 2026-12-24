@@ -20,7 +20,7 @@ function depthQ(
     hint,
     solution: why,
     fields: [{ key: 'v', min: -20, max: 20, start: 0 }],
-    template: 'Position {v}',
+    template: 'Pip ends at {v}',
     check: (v) => v.v === ans,
     feedback(v) {
       for (const [val, msg] of traps) if (v.v === val && val !== ans) return msg;
@@ -186,7 +186,7 @@ export const negatives = {
         'Squares of negatives',
         (inside ? `(−${a})${SQ}` : `−${a}${SQ}`) + ` ${signed(c)}`,
         r,
-        [s, r],
+        [0, s, r], // starting at s would give the square away
         inside
           ? `The brackets mean −${a} × −${a}.`
           : `No brackets, so only the ${a} is squared. The minus stays outside.`,

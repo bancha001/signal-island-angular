@@ -20,8 +20,9 @@ type Path = (x: number) => number;
     C = v3(112, 19, -6),
     g = makeGroup(world, C.x, C.y, C.z),
     items = new T.Group(),
-    trails = new T.Group();
-  g.add(items, trails);
+    trails = new T.Group(),
+    draft = new T.Group();
+  g.add(items, trails, draft);
   const back = new T.Mesh(
     new T.PlaneGeometry(20 * U, 20 * U),
     new T.MeshBasicMaterial({
@@ -202,6 +203,20 @@ type Path = (x: number) => number;
     empty(trails);
     trailMats.length = 0;
   };
+  /** The curve for the numbers as they stand, before Pip flies it. */
+  const draftMat = new T.MeshBasicMaterial({
+    color: '#ff9a62',
+    toneMapped: false,
+    transparent: true,
+    opacity: 0.75,
+    fog: false,
+  });
+  const sketch = (f: Path) => {
+    empty(draft);
+    const p = pathOf(f);
+    if (p.length < 4) return;
+    draft.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(p), 160, 0.07, 6), draftMat));
+  };
   const setBeacon = (v: Values) => {
     if (!beacon) {
       beacon = new T.Group();
@@ -229,6 +244,7 @@ type Path = (x: number) => number;
     setup(q) {
       empty(items);
       clearTrails();
+      empty(draft);
       beacon = null;
       flying = false;
       drone.rotation.z = 0;
@@ -260,6 +276,7 @@ type Path = (x: number) => number;
     },
     preview(v, q) {
       if (q.beacon) setBeacon(v);
+      else if (q.live) sketch(q.fn(v));
     },
     async play(v, ok, q) {
       trailMats.forEach((m) => (m.opacity = 0.18));
@@ -273,6 +290,7 @@ type Path = (x: number) => number;
     async reveal(q) {
       if (q.beacon) setBeacon(q.ans);
       clearTrails();
+      empty(draft);
       await fly(q.fn(q.ans), true);
       await world.wait(0.4);
     },
@@ -286,6 +304,7 @@ type Path = (x: number) => number;
     clear() {
       empty(items);
       clearTrails();
+      empty(draft);
       rings = [];
       beacon = null;
       flying = false;

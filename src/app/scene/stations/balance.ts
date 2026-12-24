@@ -1,16 +1,15 @@
 import * as T from 'three';
-import { fval, ftxt, sideTxt } from '../../maths/equation';
-import { plain, poly } from '../../maths/text';
+import { Part, fval, ftxt, sideTxt, weigh } from '../../maths/equation';
+import { num, plain, poly } from '../../maths/text';
 import { Equation, Side } from '../../maths/types';
-import { box, cyl, empty, mesh, std, v3 } from '../build';
+import { box, clamp, cyl, empty, mesh, std, v3 } from '../build';
 import { PADS } from '../land-shape';
 import { canvasTex, label } from '../textures';
 import type { World } from '../world';
 import { BalanceStation, makeGroup, yaw } from './station';
 
-/** Station 2: both sides of an equation in the pans. Crates are x, weights are 1, balloons are negative. */ export function makeBalance(
-  world: World,
-): BalanceStation {
+/** Station 2: both sides of an equation in the pans. Crates are x, weights are 1, balloons are negative. */
+export function makeBalance(world: World): BalanceStation {
   const { mat } = world;
   const P = PADS.balance,
     dir = v3(-0.62, 0.34, 0.8),
@@ -91,6 +90,7 @@ import { BalanceStation, makeGroup, yaw } from './station';
     c.textBaseline = 'middle';
     c.fillText('x', w / 2, h / 2 + 2);
   });
+  const teal = std('#0f7f86', 0.35, 0.1);
   const crateMat = std('#ffffff', 0.7, 0, { map: xCrate });
   function balloon(items: T.Group, text: string, x: number, n: number, colour: string) {
     const r = Math.min(1.05, 0.62 + n * 0.035),
@@ -111,8 +111,61 @@ import { BalanceStation, makeGroup, yaw } from './station';
     balloons.push({ b, x });
     items.add(b);
   }
+  /** Easy to hit, never drawn. */
+  const target = (it: T.Group, part: Part, w: number, h: number, d: number, at: T.Vector3) => {
+    const m = new T.Mesh(box(w, h, d));
+    m.visible = false;
+    m.position.copy(at);
+    m.userData['part'] = part;
+    it.add(m);
+  };
+  /** A bracket: k equal lots, each on its own tray. */
+  function lots(it: T.Group, { k, x, c }: Side) {
+    const n = Math.abs(k),
+      per = n > 3 ? 2 : 1,
+      sc = n > 3 ? 0.92 : 1;
+    for (let i = 0; i < n; i++) {
+      const lot = new T.Group(),
+        row = Math.floor(i / per),
+        wide = per === 1 ? 4.2 : 2.3;
+      // a last lot on its own sits in the middle
+      const col = i === n - 1 && n % per ? 0 : (i % per) - (per - 1) / 2;
+      lot.position.set(col * 2.45, row * 1.3, 0);
+      lot.scale.setScalar(sc);
+      const s = 0.92,
+        out = per === 1 ? 1 : 0.58;
+      lot.add(
+        mesh(box(wide, 0.1, 1.7), mat.wood, 0, 0.05),
+        mesh(box(s, s, s), crateMat, -out, 0.1 + s / 2),
+        mesh(box(1.05, 0.62, 0.7), c[0] < 0 ? teal : mat.brass, out, 0.41),
+      );
+      const l = label((c[0] < 0 ? '−' : '+') + ftxt([Math.abs(c[0]), c[1]]), {
+        size: 0.85,
+        front: true,
+      });
+      l.position.set(out, 0.41, 0.5);
+      lot.add(l);
+      it.add(lot);
+      if (fval(x) !== 1) throw new Error('Lots hold a single x');
+    }
+    target(
+      it,
+      'lot',
+      5,
+      Math.ceil(n / per) * 1.3 + 0.2,
+      2.6,
+      v3(0, (Math.ceil(n / per) * 1.3) / 2, 0),
+    );
+  }
   function fill(it: T.Group, side: Side) {
     empty(it);
+    if (side.k !== 1) lots(it, side);
+    else pieces(it, side);
+    const l = label(plain(sideTxt(side)), { size: 1.35, bg: '#073b45', front: true });
+    l.position.set(0, -1.15, 1.9);
+    it.add(l);
+  }
+  function pieces(it: T.Group, side: Side) {
     const x = fval(side.x),
       c = fval(side.c);
     if (x > 0) {
@@ -174,10 +227,33 @@ import { BalanceStation, makeGroup, yaw } from './station';
         '#d9481c',
       );
     if (c < 0) balloon(it, ftxt(side.c), 1.45, -c, '#0f7f86');
-    const l = label(plain(sideTxt(side)), { size: 1.35, bg: '#073b45', front: true });
-    l.position.set(0, -1.15, 1.9);
-    it.add(l);
+    // The plain number sits in front of the crates, so its target does too.
+    if (x > 0) {
+      const high = Math.ceil(Math.ceil(x) / (x > 9 ? 4 : 3)) * 1.14;
+      target(it, 'x', 4.6, high, 1.3, v3(0, high / 2, -0.85));
+    } else if (x < 0) target(it, 'x', 2.4, 3.8, 1.6, v3(-1.5, 1.9, 0.9));
+    if (c > 0) target(it, 'c', 4.8, 0.7, 1.9, v3(0, 0.35, 1.1));
+    else if (c < 0) target(it, 'c', 2.4, 3.8, 1.6, v3(1.45, 1.9, 0.9));
   }
+  /** How far the beam leans while the sides differ. */
+  let lean = 0;
+  const tags = new T.Group();
+  g.add(tags);
+  let tagText = '',
+    move = '';
+  const hang = (text: string, only?: 'L' | 'R') => {
+    if (text + only === tagText) return;
+    tagText = text + only;
+    move = text;
+    empty(tags);
+    if (!text) return;
+    for (const { s } of pans) {
+      if (only && (only === 'L') !== s < 0) continue;
+      const l = label(text, { size: 1.5, bg: '#e8501c', front: true });
+      l.position.set(s * 5.6, 10.1, 1.2); // above the beam, clear of the tallest stack
+      tags.add(l);
+    }
+  };
   const show = (eq: Equation) => {
     balloons.length = 0;
     fill(pans[0].items, eq.L);
@@ -188,22 +264,62 @@ import { BalanceStation, makeGroup, yaw } from './station';
     view: { at: v3(P.x, P.h + 4.9, P.z), dir, size: [19.5, 13.5] },
     setup(q) {
       show(q.eq);
+      hang('');
+      lean = 0;
       place(0);
     },
-    async move(eq) {
+    show(eq) {
       show(eq);
+      hang('');
+    },
+    preview: hang,
+    async tip(from, to, x, first) {
+      const l = first === 'L' ? to.L : from.L,
+        r = first === 'R' ? to.R : from.R;
+      show({ L: l, R: r });
+      hang(move, first === 'L' ? 'R' : 'L'); // still to do
+      // expanding changes no weights, so nothing tips
+      const extra = weigh(l, x) - weigh(r, x);
+      lean = extra && Math.sign(extra) * clamp(Math.abs(extra) * 0.02, 0.07, 0.16);
+      if (!lean) return;
+      await world.tween(0.4, (k) => place(lean * k));
+      await world.wait(0.3);
+    },
+    async level(to) {
+      show(to);
+      hang('');
       await world.tween(
-        0.8,
-        (k) => place(Math.sin(k * 15) * 0.085 * (1 - k)),
+        lean ? 0.7 : 0.35,
+        (k) => place(lean * Math.cos(k * 11) * (1 - k) * (1 - k)),
         (k) => k,
       );
+      lean = 0;
       place(0);
     },
-    async win() {
+    async win(x) {
+      const l = label(`x = ${num(x)}`, { size: 2.2, bg: '#e8501c', front: true });
+      l.position.set(0, 6.2, 2.4);
+      empty(tags);
+      tagText = 'x';
+      tags.add(l);
       world.sparks(g.localToWorld(v3(0, 6, 2)), '#ffd27a', 90, 9);
       await world.wait(0.8);
     },
+    hit(clientX, clientY) {
+      const ray = world.aim(clientX, clientY);
+      const seen = pans.flatMap(({ items }, i) =>
+        ray
+          .intersectObjects(items.children.filter((o) => o.userData['part']))
+          .map(({ distance, object }) => ({
+            distance,
+            on: i ? ('R' as const) : ('L' as const),
+            part: object.userData['part'] as Part,
+          })),
+      );
+      return seen.sort((a, b) => a.distance - b.distance)[0] ?? null;
+    },
     clear() {
+      hang('');
       balloons.length = 0;
       pans.forEach((p) => empty(p.items));
     },

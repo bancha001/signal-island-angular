@@ -1,8 +1,20 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { applyOp, doMove, nextMove, sideTxt, solved, tooMessy } from '../maths/equation';
+import {
+  applyOp,
+  doMove,
+  moveFor,
+  movesLeft,
+  nextMove,
+  sideTxt,
+  solved,
+  story,
+  tooMessy,
+  weigh,
+  workingTxt,
+} from '../maths/equation';
 import { mission } from '../maths/missions';
 import { termTxt } from '../maths/questions/expanding';
-import { X, clampTo, num, poly, signed } from '../maths/text';
+import { X, br, clampTo, num, plain, poly, signed } from '../maths/text';
 import {
   AnswerQuestion,
   BalanceQuestion,
@@ -16,7 +28,7 @@ import {
 import type { Island } from '../scene/island';
 import type { AnswerStation } from '../scene/stations/station';
 import { Card, CardAction } from './card';
-import { BRIEFS, PAINTS, PASS, STATIONS } from './levels';
+import { BRIEFS, PAINTS, PASS, STATIONS, TIPS } from './levels';
 import { Progress } from './progress';
 import { Sound } from './sound';
 
@@ -31,6 +43,13 @@ export interface Note {
   html: string;
   tone: '' | 'good' | 'bad';
   title?: string;
+}
+
+interface Tipped {
+  /** The two sides as they are, with < or > between them. */
+  html: string;
+  button: string;
+  finish: () => void;
 }
 
 /** The number the player picks for a move on the balance. */
@@ -74,8 +93,30 @@ export class Game {
 
   /* ---- the balance ---- */
   readonly equation = signal<Equation | null>(null);
-  readonly operation = signal<Operation>('−');
+  /** Null until the player chooses a move. */
+  readonly operation = signal<Operation | null>(null);
   readonly isX = signal(false);
+  /** The side the player touched, which changes first. */
+  private readonly first = signal<'L' | 'R'>('L');
+  /** Early on the player levels the scale by hand, to see why both sides need the move. */
+  private readonly byHand = computed(() => this.level()?.level === 0 && this.index() < 2);
+  /** Only one side has changed so far, and the scale is tipped until the player does the other. */
+  readonly tipped = signal<Tipped | null>(null);
+  /** On level 1, what has been done to x. That is what the player has to undo. */
+  readonly story = computed(() => {
+    const eq = this.equation();
+    return eq && !this.locked() && this.level()?.level === 0 ? story(eq) : '';
+  });
+  /** The chosen move written on both sides, before it is worked out. */
+  readonly working = computed(() => {
+    const eq = this.equation();
+    const op = this.operation();
+    const n = this.values()['n'];
+    if (!eq || !op || !n || this.locked()) return '';
+    const written = (on: 'L' | 'R') => workingTxt(eq[on], op, n, this.isX());
+    // by hand, one side changes before the other, so there is no = to write yet
+    return this.byHand() ? written(this.first()) : `${written('L')} = ${written('R')}`;
+  });
   readonly workings = signal<{ eq: Equation; html: string; move: string }[]>([]);
   private moves = 0;
 
@@ -88,22 +129,24 @@ export class Game {
     const q = this.question();
     return !q ? [] : q.kind === 'balance' ? [AMOUNT] : q.fields;
   });
-  readonly locked = computed(() => this.busy() || this.done());
+  readonly locked = computed(() => this.busy() || this.done() || !!this.tipped());
   readonly lastQuestion = computed(() => this.index() === 5);
 
   readonly prompt = computed(() => {
     const eq = this.equation();
+    const tipped = this.tipped();
+    if (tipped) return tipped.html;
     return eq ? eqTxt(eq) : (this.question()?.prompt ?? '');
   });
   readonly lead = computed(() => {
     const q = this.question();
     switch (q?.kind) {
       case 'dive':
-        return 'Where does Pip end up?';
+        return `Pip starts at ${num(q.path[0])}. Where does Pip end up?`;
       case 'balance':
-        return `Solve for ${X}`;
+        return `Get one ${X} alone on a side`;
       case 'factor':
-        return 'Factorise';
+        return 'Factorise: which brackets multiply to this?';
       case 'flight':
         return q.sub ?? '';
       case 'expand': {
@@ -112,7 +155,8 @@ export class Game {
             ? 'Now collect the plots into one answer'
             : 'Now write the answer';
         const { i, j } = q.cells[this.plot()];
-        return `Glowing plot: ${termTxt(q.rows[i])} by ${termTxt(q.cols[j])}`;
+        const across = termTxt(q.cols[j]);
+        return `Glowing plot: ${termTxt(q.rows[i])} × ${q.cols[j].c < 0 ? `(${across})` : across} = ?`;
       }
       default:
         return '';
@@ -121,7 +165,25 @@ export class Game {
   /** The words on the main button. */
   readonly goLabel = computed(() => {
     if (this.done()) return this.lastQuestion() ? 'Finish level' : 'Next';
-    return this.question()?.kind === 'balance' ? this.moveText(' both sides') : 'Check';
+    const kind = this.question()?.kind;
+    const tipped = this.tipped();
+    if (tipped) return tipped.button;
+    if (kind === 'balance')
+      return this.moveText(this.byHand() ? '' : ' both sides') || 'Choose a move';
+    return kind === 'flight' && !this.beacon() ? 'Fly' : 'Check';
+  });
+  /** The main button can be pressed. */
+  readonly canGo = computed(
+    () =>
+      !this.busy() &&
+      (this.done() ||
+        this.question()?.kind !== 'balance' ||
+        this.operation() !== null ||
+        !!this.tipped()),
+  );
+  private readonly beacon = computed(() => {
+    const q = this.question();
+    return q?.kind === 'flight' && !!q.beacon;
   });
   readonly canExpand = computed(() => {
     const eq = this.equation();
@@ -263,10 +325,9 @@ export class Game {
     this.hinted = false;
     this.busy.set(false);
     this.done.set(false);
-    this.note.set(SILENT);
+    this.note.set(this.index() ? SILENT : { html: TIPS[this.level()!.station], tone: '' });
     this.equation.set(q.kind === 'balance' ? q.eq : null);
-    this.operation.set('−');
-    this.isX.set(false);
+    this.clearMove();
     this.workings.set([]);
     this.filling.set(q.kind === 'expand');
     this.plot.set(0);
@@ -279,8 +340,10 @@ export class Game {
   /** The main button. */
   go() {
     const q = this.question();
-    if (!q || this.busy()) return;
+    if (!q || !this.canGo()) return;
     if (this.done()) return this.next();
+    const tipped = this.tipped();
+    if (tipped) return void tipped.finish();
     if (q.kind === 'balance') return this.applyMove(q);
     if (!this.filling()) void this.check(q);
   }
@@ -472,7 +535,11 @@ export class Game {
   /** The player pressed or dragged on the 3D view. */
   touch(clientX: number, clientY: number, dragging: boolean) {
     const q = this.question();
-    if (!q || q.kind === 'balance' || this.locked()) return;
+    if (!q || this.locked()) return;
+    if (q.kind === 'balance') {
+      if (!dragging) this.touchScale(clientX, clientY);
+      return;
+    }
     if (q.kind === 'expand') {
       if (dragging || !this.filling()) return;
       const n = this.scene.field.hit(clientX, clientY);
@@ -481,13 +548,30 @@ export class Game {
       this.sound.tick();
       return;
     }
-    const to = this.answerStation.drag?.(clientX, clientY, q);
     const now = this.values();
+    const place = this.answerStation;
+    const key = !dragging && place.pick?.(clientX, clientY, q);
+    if (key) this.select(key);
+    const to = place.drag?.(clientX, clientY, q, now, dragging);
     if (!to || Object.keys(to).every((k) => to[k] === now[k])) return;
     this.values.set({ ...now, ...to });
     this.typed = '';
     this.preview();
     this.sound.tick();
+  }
+
+  /** Something under the pointer can be pressed or dragged. */
+  touchable(clientX: number, clientY: number) {
+    const q = this.question();
+    if (!q || this.locked()) return false;
+    if (q.kind === 'balance') return !!this.scene.balance.hit(clientX, clientY);
+    if (q.kind === 'expand') {
+      const n = this.filling() ? this.scene.field.hit(clientX, clientY) : -1;
+      return n >= 0 && !this.filled()[n];
+    }
+    const place = this.answerStation;
+    if (place.pick) return !!place.pick(clientX, clientY, q);
+    return !!place.drag?.(clientX, clientY, q, this.values(), false);
   }
 
   private get canSet() {
@@ -510,7 +594,15 @@ export class Game {
   }
   private preview() {
     const q = this.question();
-    if (q && q.kind !== 'balance') this.answerStation.preview(this.values(), q);
+    if (q?.kind === 'balance') {
+      const [op, n] = [this.operation(), this.values()['n']];
+      const amount = this.isX() ? poly([n, 0]) : num(n);
+      const text = op === '+' || op === '−' ? (n < 0 ? `(${amount})` : amount) : br(n);
+      this.scene.balance.preview(
+        op && n ? plain(`${op} ${text}`) : '',
+        this.byHand() ? this.first() : undefined,
+      );
+    } else if (q) this.answerStation.preview(this.values(), q);
   }
 
   /* ================ equations ================ */
@@ -519,15 +611,44 @@ export class Game {
     this.operation.set(op);
     this.typed = '';
     if (op === '×' || op === '÷') this.isX.set(false);
+    this.preview();
     this.sound.tick();
   }
   setIsX(isX: boolean) {
     this.isX.set(isX);
+    this.preview();
+    this.sound.tick();
+  }
+  private clearMove() {
+    this.tipped.set(null);
+    this.first.set('L');
+    this.operation.set(null);
+    this.isX.set(false);
+  }
+
+  /** Touching a piece on the scale fills in the move that clears it. The player still confirms. */
+  private touchScale(clientX: number, clientY: number) {
+    const hit = this.scene.balance.hit(clientX, clientY);
+    if (!hit) return;
+    this.typed = '';
+    const move = moveFor(this.equation()!, hit.on, hit.part);
+    if ('say' in move) {
+      this.clearMove();
+      this.note.set({ html: move.say, tone: '' });
+    } else if (!move.expand) {
+      this.note.set({ html: move.why, tone: '' });
+      this.first.set(hit.on);
+      this.operation.set(move.op);
+      this.isX.set(!!move.isX);
+      this.values.set({ n: move.v });
+    }
+    this.preview();
     this.sound.tick();
   }
 
   expandBrackets() {
     if (this.locked()) return;
+    this.clearMove();
     void this.moveTo(doMove(this.equation()!, { expand: true, why: '' }), 'expand brackets');
   }
 
@@ -536,46 +657,82 @@ export class Game {
     if (!last || this.locked()) return;
     this.equation.set(last.eq);
     this.workings.update((w) => w.slice(0, -1));
-    void this.scene.balance.move(last.eq);
+    this.clearMove();
+    this.scene.balance.show(last.eq);
   }
 
   private applyMove(q: BalanceQuestion) {
     const op = this.operation();
     const n = this.values()['n'];
-    if ((op === '×' || op === '÷') && !n)
-      return this.note.set({ html: 'Pick a number other than 0.', tone: 'bad' });
+    if (!op) return;
+    if (!n) return this.note.set({ html: 'Pick a number other than 0.', tone: 'bad' });
     const eq = applyOp(this.equation()!, op, n, this.isX());
     if (tooMessy(eq)) {
       this.sound.bad();
       const html = 'That is allowed, but it makes the numbers very messy. Try another move.';
       return this.note.set({ html, tone: 'bad' });
     }
-    void this.moveTo(eq, this.moveText('').toLowerCase(), q);
+    const words = this.moveText('').toLowerCase();
+    const both = this.byHand() ? this.moveText(' the other side') : '';
+    const first = this.first();
+    this.clearMove();
+    void this.moveTo(eq, words, q, first, both);
   }
 
-  private async moveTo(eq: Equation, move: string, q = this.question() as BalanceQuestion) {
+  private async moveTo(
+    eq: Equation,
+    move: string,
+    q = this.question() as BalanceQuestion,
+    first: 'L' | 'R' = 'L',
+    button = '',
+  ) {
     const id = this.run;
     this.typed = ''; // the next digit starts a new number
     const before = this.equation()!;
     const { balance } = this.scene;
     this.note.set(SILENT);
-    this.workings.update((w) => [...w, { eq: before, html: eqTxt(before), move }]);
-    this.equation.set(eq);
     this.moves++;
     this.busy.set(true);
     this.sound.fill();
-    await balance.move(eq);
+    const x = q.ans['x'];
+    await balance.tip(before, eq, x, first);
+    if (id !== this.run) return;
+    if (button) {
+      const [l, r] = first === 'L' ? [eq.L, before.R] : [before.L, eq.R];
+      const leftHeavy = weigh(l, x) > weigh(r, x);
+      await new Promise<void>((finish) => {
+        this.tipped.set({
+          html: `${sideTxt(l)} ${leftHeavy ? '&gt;' : '&lt;'} ${sideTxt(r)}`,
+          button,
+          finish,
+        });
+        this.note.set({
+          title: 'The scale tipped',
+          html: `You changed only one side, so the ${leftHeavy ? 'left' : 'right'} is heavier now and the sides are not equal. Do the same to the other side.`,
+          tone: '',
+        });
+        this.busy.set(false);
+      });
+      if (id !== this.run) return;
+      this.tipped.set(null);
+      this.note.set(SILENT);
+      this.busy.set(true);
+      this.sound.fill();
+    }
+    this.workings.update((w) => [...w, { eq: before, html: eqTxt(before), move }]);
+    this.equation.set(eq);
+    await balance.level(eq);
     if (id !== this.run) return;
     if (!solved(eq)) {
-      if (this.moves >= q.par && !this.hinted)
+      if (movesLeft(eq) >= movesLeft(before))
         this.note.set({
-          html: 'Still balanced. Aim to get the crates alone on one side.',
+          html: `Still level, but ${X} is no closer to being alone. Look at what is with ${X}, and do the opposite.`,
           tone: '',
         });
       this.busy.set(false);
       return;
     }
-    await balance.win();
+    await balance.win(q.ans['x']);
     if (id !== this.run) return;
     const { moves } = this;
     this.finish(
@@ -599,6 +756,8 @@ export class Game {
         return `Multiply${sides} by ${amount}`;
       case '÷':
         return `Divide${sides} by ${amount}`;
+      case null:
+        return '';
     }
   }
 

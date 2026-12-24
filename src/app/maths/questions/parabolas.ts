@@ -13,6 +13,7 @@ function vertexQ(
   k: number,
   free: ('a' | 'H' | 'k')[],
   hint: string,
+  live = true,
 ): FlightQuestion | null {
   const f = (x: number) => a * (x - h) ** 2 + k;
   const d = Math.abs(a) === 0.5 ? 2 : Math.abs(a) === 2 ? 1 : pick([1, 2]);
@@ -48,6 +49,7 @@ function vertexQ(
     ans,
     rings,
     fn,
+    live,
     hint,
     template: `<i>y</i> = ${free.includes('a') ? '{a}' : aT}${free.includes('H') ? `(${X} {H})` : h ? bracket(1, -h) : X}${SQ}${free.includes('k') ? ' {k}' : k ? ' ' + signed(k) : ''}`,
     solution: `<i>y</i> = ${eqn} turns at ${pt(h, k)}.`,
@@ -153,7 +155,7 @@ export const parabolas = {
         `(${X} − 3)${SQ} turns where the bracket is 0, at ${X} = 3.`,
       ),
     ),
-  shift: () =>
+  shift: (live = true) =>
     until(() =>
       vertexQ(
         'Turning point form',
@@ -162,6 +164,7 @@ export const parabolas = {
         nz(-6, 6),
         ['H', 'k'],
         'Read the gold ring’s coordinates. That is the turning point.',
+        live,
       ),
     ),
   full: () =>
@@ -173,6 +176,7 @@ export const parabolas = {
         nz(-6, 6),
         ['a', 'H', 'k'],
         'Gold ring first: it sets the turning point. Then use a silver ring to find the number in front.',
+        false,
       ),
     ),
   roots: () =>

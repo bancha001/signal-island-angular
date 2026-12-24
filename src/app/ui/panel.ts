@@ -31,9 +31,15 @@ export class Panel {
     return q?.kind === 'flight' && !q.beacon;
   });
   private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
+  private readonly noteBox = viewChild<ElementRef<HTMLElement>>('note');
   private readonly goButton = viewChild<ElementRef<HTMLButtonElement>>('go');
 
   constructor() {
+    // On a small screen a new message can be below the fold.
+    afterRenderEffect(() => {
+      if (this.game.note().html)
+        untracked(this.noteBox)?.nativeElement.scrollIntoView({ block: 'nearest' });
+    });
     // When a question ends, bring the explanation and the Next button into reach.
     afterRenderEffect(() => {
       if (!this.game.done()) return;
@@ -71,7 +77,17 @@ export class Panel {
       case 'ArrowRight':
         return game.selectBeside(1);
       case '-':
+        // on the balance, minus is a move, unless a sign is needed for × or ÷
+        if (game.question()?.kind === 'balance' && !['×', '÷'].includes(game.operation() ?? ''))
+          return game.setOperation('−');
         return game.flipSign();
+    }
+    if (game.question()?.kind === 'balance') {
+      const op = ({ '+': '+', '*': '×', '/': '÷' } as const)[e.key];
+      if (op) {
+        e.preventDefault();
+        return game.setOperation(op);
+      }
     }
     if (/^\d$/.test(e.key)) game.typeDigit(e.key);
   }

@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { Game } from '../game/game';
+import { num, poly } from '../maths/text';
 import { Operation } from '../maths/types';
 import { NumberSlot } from './number-slot';
 
@@ -33,6 +34,25 @@ import { NumberSlot } from './number-slot';
       background: var(--foam);
       color: var(--deep);
     }
+    .choice small {
+      display: block;
+      font-size: 13px;
+      margin-top: 3px;
+    }
+    .next {
+      margin: -8px 0 0;
+      font: 500 22px/30px var(--math);
+      color: var(--hot);
+    }
+    .story {
+      margin: -8px 0 0;
+      font-size: 18px;
+      line-height: 30px;
+      color: var(--gold);
+    }
+    .unit button {
+      font: 500 22px/1 var(--math);
+    }
     .unit {
       flex: 1;
     }
@@ -46,9 +66,11 @@ export class BalanceControls {
   protected readonly operations: { op: Operation; name: string }[] = [
     { op: '+', name: 'Add' },
     { op: '−', name: 'Subtract' },
-    { op: '×', name: 'Multiply by' },
-    { op: '÷', name: 'Divide by' },
+    { op: '×', name: 'Multiply' },
+    { op: '÷', name: 'Divide' },
   ];
   protected readonly amount = computed(() => this.game.slotText(this.game.fields()[0]));
-  protected readonly plainOnly = computed(() => ['×', '÷'].includes(this.game.operation()));
+  protected readonly plainAmount = computed(() => num(this.game.values()['n']));
+  protected readonly xAmount = computed(() => poly([this.game.values()['n'], 0]));
+  protected readonly plainOnly = computed(() => ['×', '÷'].includes(this.game.operation() ?? ''));
 }

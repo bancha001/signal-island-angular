@@ -188,7 +188,11 @@ function scatter(
     )
       continue;
     if (Math.abs(x) < 9 && z > 12 && z < 48) continue; // keep the view of the vault clear
-    if (x < -30 && z > 12 && Math.hypot(x + 31, z - 14) < 26) continue; // and of the balance
+    // and of the balance, which is seen from the direction (−0.61, 0.79)
+    const dx = x - PADS.balance.x,
+      dz = z - PADS.balance.z,
+      towards = dz * 0.79 - dx * 0.61;
+    if (towards > 0 && towards < 34 && Math.abs(dx * 0.79 + dz * 0.61) < 14) continue;
     const slope = Math.abs(land(x + 0.7, z) - y) + Math.abs(land(x, z + 0.7) - y);
     if (!ok(y, slope)) continue;
     const s = scale[0] + Math.random() * (scale[1] - scale[0]);

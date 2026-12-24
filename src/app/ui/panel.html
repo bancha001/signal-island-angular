@@ -20,11 +20,6 @@
   </div>
 
   @if (game.question(); as q) {
-    <div class="ask">
-      <small [innerHTML]="game.lead()"></small>
-      <div [class.words]="inWords()" [innerHTML]="game.prompt()"></div>
-    </div>
-
     @if (game.workings().length) {
       <div class="work">
         @for (line of game.workings(); track $index) {
@@ -36,15 +31,22 @@
       </div>
     }
 
+    <div class="ask">
+      <small [class.plot]="game.filling()" [innerHTML]="game.lead()"></small>
+      <div [class.words]="inWords()" [innerHTML]="game.prompt()"></div>
+    </div>
+
     @if (q.kind === 'balance') {
-      <app-balance-controls />
+      @if (!game.tipped()) {
+        <app-balance-controls />
+      }
     } @else if (q.kind === 'expand' && game.filling()) {
       <app-plot-tray [terms]="q.tray" />
     } @else {
       <app-answer-slots [template]="q.template" [wide]="q.kind === 'dive'" />
     }
 
-    <div class="note" [class]="game.note().tone">
+    <div #note class="note" [class]="game.note().tone">
       @if (game.note().title; as title) {
         <strong>{{ title }}</strong>
       }
@@ -53,13 +55,13 @@
 
     <div class="row actions">
       @if (!game.done()) {
-        <button [disabled]="game.busy()" (click)="game.hint()">Hint</button>
+        <button [disabled]="game.locked()" (click)="game.hint()">Hint</button>
       }
       @if (!game.filling()) {
         <button
           #go
           class="main go"
-          [disabled]="game.busy()"
+          [disabled]="!game.canGo()"
           [innerHTML]="game.goLabel()"
           (click)="game.go()"
         ></button>
